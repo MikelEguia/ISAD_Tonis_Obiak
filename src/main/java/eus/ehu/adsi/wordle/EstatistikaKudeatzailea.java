@@ -1,11 +1,5 @@
 package eus.ehu.adsi.wordle;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
-/**
- * Erabiltzailearen joko-estatistikak eta boladak kalkulatzen dituen kontrol-klasea (<<control>>).
- */
 public class EstatistikaKudeatzailea {
 
     private final DBKS dbks;
@@ -18,10 +12,6 @@ public class EstatistikaKudeatzailea {
         this.dbks = dbks;
     }
 
-    /**
-     * EK-05: Erabiltzailearen partidak kronologikoki irakurri eta estatistikak kalkulatzen ditu.
-     * Itzulera JSON: { "jokatutakoak": int, "irabazitakoak": int, "garaipenEhunekoa": float, "unekoBolada": int, "boladaMaximoa": int }
-     */
     public String getErabiltzaileEstatistikak(String izena) {
         int jokatutakoak = 0;
         int irabazitakoak = 0;
@@ -39,7 +29,9 @@ public class EstatistikaKudeatzailea {
                 if (asmatuta) {
                     irabazitakoak++;
                     unekoBolada++;
-                    boladaMaximoa = Math.max(boladaMaximoa, unekoBolada);
+                    if (unekoBolada > boladaMaximoa) {
+                        boladaMaximoa = unekoBolada;
+                    }
                 } else {
                     unekoBolada = 0;
                 }
@@ -49,27 +41,20 @@ public class EstatistikaKudeatzailea {
         return kalkulatuEstatistikak(jokatutakoak, irabazitakoak, unekoBolada, boladaMaximoa);
     }
 
-    /**
-     * Partida-kopuruetatik garaipenen ehunekoa kalkulatu eta JSON egitura sortzen du.
-     */
     public String kalkulatuEstatistikak(int jokatutakoak, int irabazitakoak,
                                         int unekoBolada, int boladaMaximoa) {
-        double garaipenEhunekoa = (jokatutakoak > 0)
-                ? Math.round(((irabazitakoak * 100.0) / jokatutakoak) * 100.0) / 100.0
-                : 0.0;
+        double ehunekoa = 0.0;
+        if (jokatutakoak > 0) {
+            ehunekoa = Math.round(((irabazitakoak * 100.0) / jokatutakoak) * 100.0) / 100.0;
+        }
 
-        Map<String, Object> mapa = new LinkedHashMap<>();
-        mapa.put("jokatutakoak", jokatutakoak);
-        mapa.put("irabazitakoak", irabazitakoak);
-        mapa.put("garaipenEhunekoa", garaipenEhunekoa);
-        mapa.put("unekoBolada", unekoBolada);
-        mapa.put("boladaMaximoa", boladaMaximoa);
-        return JsonLaguntzailea.objektuaSortu(mapa);
+        return "{\"jokatutakoak\":" + jokatutakoak
+                + ",\"irabazitakoak\":" + irabazitakoak
+                + ",\"garaipenEhunekoa\":" + ehunekoa
+                + ",\"unekoBolada\":" + unekoBolada
+                + ",\"boladaMaximoa\":" + boladaMaximoa + "}";
     }
 
-    /**
-     * Amaitutako Wordle partida PARTIDA taulan gordetzen du estatistikak denbora errealean eguneratzeko.
-     */
     public void gordePartida(String izena, boolean asmatuta, int saiakerak, String helburua) {
         if (izena == null || izena.isBlank()) {
             return;

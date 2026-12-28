@@ -1,14 +1,11 @@
 package eus.ehu.adsi.wordle;
 
-/**
- * Domeinuko Erabiltzailea entitatea (Klase-diagramako <<entity>>).
- */
 public class Erabiltzailea {
 
-    private final String erabiltzaileIzena;
-    private final String postaElektronikoa;
+    private String erabiltzaileIzena;
+    private String postaElektronikoa;
     private String pasahitza;
-    private final boolean administratzaileaDa;
+    private boolean administratzaileaDa;
     private boolean aktiboDago;
 
     public Erabiltzailea(String erabiltzaileIzena, String postaElektronikoa,

@@ -1,298 +1,267 @@
 package eus.ehu.adsi.wordle;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * Datu-Base Kudeaketa Sistema (<<entity>> - Singleton).
- * Eskema erlazionaleko ERABILTZAILEA eta PARTIDA taulak kudeatzen ditu
- * eta JSON fitxategi batean iraunkortasuna bermatzen du, kanpoko zerbitzari beharrik gabe.
- */
+// Datu-basea fitxategi sinple batean gordetzen duen klasea (Singleton)
 public class DBKS {
-
-    private static final Path LEHENETSITAKO_FITXATEGIA = Path.of("wordle_datubasea.json");
-    private static final DateTimeFormatter DATA_FORMATUA = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     private static DBKS instantzia;
 
     private final Path fitxategia;
-    private final List<Map<String, Object>> erabiltzaileak = new ArrayList<>();
-    private final List<Map<String, Object>> partidak = new ArrayList<>();
+    private final List<Erabiltzailea> erabiltzaileak = new ArrayList<>();
+    private final List<Map<String, String>> partidak = new ArrayList<>();
     private int hurrengoPartidaKodea = 1;
 
-    private DBKS(Path fitxategia, boolean datuHasieraketa) {
+    private DBKS(Path fitxategia) {
         this.fitxategia = fitxategia;
-        kargatuEdoHasieratu(datuHasieraketa);
+        kargatu();
     }
 
     public static synchronized DBKS getInstance() {
         if (instantzia == null) {
-            instantzia = new DBKS(LEHENETSITAKO_FITXATEGIA, true);
+            instantzia = new DBKS(Path.of("wordle_datubasea.txt"));
         }
         return instantzia;
     }
 
-    /** Proba automatikoetarako instantzia isolatua sortzen du. */
     public static DBKS sortuProbaInstantzia(Path fitxategia) {
-        return new DBKS(fitxategia, true);
+        return new DBKS(fitxategia);
     }
 
     public synchronized SQLEmaitza execSQL(String agindua) {
         return execSQL(agindua, new Object[0]);
     }
 
-    public synchronized SQLEmaitza execSQL(String agindua, Object... parametroak) {
-        if (agindua == null || agindua.isBlank()) {
-            throw new IllegalArgumentException("SQL agindua ezin da hutsa izan");
-        }
-        String garbia = agindua.trim().replaceAll("\\s+", " ");
-        String maiuskulaz = garbia.toUpperCase(Locale.ROOT);
+    public synchronized SQLEmaitza execSQL(String agindua, Object... params) {
+        String sql = agindua.trim();
+        String upper = sql.toUpperCase(Locale.ROOT);
 
-        if (maiuskulaz.startsWith("SELECT ") && maiuskulaz.contains(" FROM ERABILTZAILEA")) {
-            return exekutatuSelectErabiltzailea(garbia, parametroak);
+        if (upper.startsWith("SELECT") && upper.contains("FROM ERABILTZAILEA")) {
+            return selectErabiltzailea(sql, params);
         }
-        if (maiuskulaz.startsWith("INSERT INTO ERABILTZAILEA")) {
-            exekutatuInsertErabiltzailea(garbia, parametroak);
-            gordeFitxategian();
+        if (upper.startsWith("INSERT INTO ERABILTZAILEA")) {
+            insertErabiltzailea(sql, params);
+            gorde();
             return new SQLEmaitza();
         }
-        if (maiuskulaz.startsWith("UPDATE ERABILTZAILEA")) {
-            exekutatuUpdateErabiltzailea(garbia, parametroak);
-            gordeFitxategian();
+        if (upper.startsWith("UPDATE ERABILTZAILEA")) {
+            updateErabiltzailea(sql, params);
+            gorde();
             return new SQLEmaitza();
         }
-        if (maiuskulaz.startsWith("SELECT ") && maiuskulaz.contains(" FROM PARTIDA")) {
-            return exekutatuSelectPartida(garbia, parametroak);
+        if (upper.startsWith("SELECT") && upper.contains("FROM PARTIDA")) {
+            return selectPartida(sql, params);
         }
-        if (maiuskulaz.startsWith("INSERT INTO PARTIDA")) {
-            exekutatuInsertPartida(garbia, parametroak);
-            gordeFitxategian();
+        if (upper.startsWith("INSERT INTO PARTIDA")) {
+            insertPartida(params);
+            gorde();
             return new SQLEmaitza();
         }
 
-        throw new IllegalArgumentException("Onartzen ez den SQL agindua: " + agindua);
+        throw new IllegalArgumentException("SQL agindu ezezaguna: " + agindua);
     }
 
-    private SQLEmaitza exekutatuSelectErabiltzailea(String sql, Object... params) {
+    private SQLEmaitza selectErabiltzailea(String sql, Object... params) {
         String upper = sql.toUpperCase(Locale.ROOT);
-        List<Map<String, Object>> emaitzak = new ArrayList<>();
+        List<Map<String, String>> emaitzak = new ArrayList<>();
 
         if (upper.contains("WHERE ERABILTZAILE_IZENA =")) {
-            String izena = ateraParametroaEdoBalioa(sql, "erabiltzaile_izena\\s*=\\s*([^\\s]+)", params, 0);
-            for (Map<String, Object> row : erabiltzaileak) {
-                if (izena.equals(row.get("erabiltzaile_izena"))) {
-                    emaitzak.add(new LinkedHashMap<>(row));
+            String izena = lortuBalioa(sql, "erabiltzaile_izena =", params, 0);
+            for (Erabiltzailea e : erabiltzaileak) {
+                if (e.getErabiltzaileIzena().equals(izena)) {
+                    emaitzak.add(erabiltzaileaMapara(e));
                 }
             }
         } else if (upper.contains("WHERE POSTA_ELEKTRONIKOA =")) {
-            String posta = ateraParametroaEdoBalioa(sql, "posta_elektronikoa\\s*=\\s*([^\\s]+)", params, 0);
-            for (Map<String, Object> row : erabiltzaileak) {
-                if (posta.equalsIgnoreCase(String.valueOf(row.get("posta_elektronikoa")))) {
-                    emaitzak.add(new LinkedHashMap<>(row));
+            String posta = lortuBalioa(sql, "posta_elektronikoa =", params, 0);
+            for (Erabiltzailea e : erabiltzaileak) {
+                if (e.getPostaElektronikoa().equalsIgnoreCase(posta)) {
+                    emaitzak.add(erabiltzaileaMapara(e));
                 }
             }
         } else if (upper.contains("WHERE ERABILTZAILE_IZENA LIKE")) {
-            String iragazkia = ateraParametroaEdoBalioa(sql, "erabiltzaile_izena\\s+LIKE\\s+(.+)$", params, 0);
-            String garbituta = iragazkia.replace("%", "").toLowerCase(Locale.ROOT);
-            for (Map<String, Object> row : erabiltzaileak) {
-                String izena = String.valueOf(row.get("erabiltzaile_izena")).toLowerCase(Locale.ROOT);
-                if (garbituta.isEmpty() || izena.contains(garbituta)) {
-                    emaitzak.add(new LinkedHashMap<>(row));
+            String iragazkia = lortuBalioa(sql, "erabiltzaile_izena LIKE", params, 0)
+                    .replace("%", "").toLowerCase(Locale.ROOT);
+            for (Erabiltzailea e : erabiltzaileak) {
+                if (iragazkia.isEmpty()
+                        || e.getErabiltzaileIzena().toLowerCase(Locale.ROOT).contains(iragazkia)) {
+                    emaitzak.add(erabiltzaileaMapara(e));
                 }
             }
         } else {
-            for (Map<String, Object> row : erabiltzaileak) {
-                emaitzak.add(new LinkedHashMap<>(row));
+            for (Erabiltzailea e : erabiltzaileak) {
+                emaitzak.add(erabiltzaileaMapara(e));
             }
         }
 
         return new SQLEmaitza(emaitzak);
     }
 
-    private void exekutatuInsertErabiltzailea(String sql, Object... params) {
+    private void insertErabiltzailea(String sql, Object... params) {
         String izena;
         String posta;
         String pass;
-        boolean admin;
-        boolean aktibo;
+        boolean admin = false;
+        boolean aktibo = true;
 
         if (params != null && params.length >= 3) {
             izena = String.valueOf(params[0]);
             posta = String.valueOf(params[1]);
             pass = String.valueOf(params[2]);
-            admin = params.length >= 4 && toBoolean(params[3]);
-            aktibo = params.length < 5 || toBoolean(params[4]);
+            if (params.length >= 4) {
+                admin = Boolean.parseBoolean(String.valueOf(params[3])) || "1".equals(String.valueOf(params[3]));
+            }
+            if (params.length >= 5) {
+                aktibo = Boolean.parseBoolean(String.valueOf(params[4])) || "1".equals(String.valueOf(params[4]));
+            }
         } else {
-            List<String> balioak = ateraValuesZerrenda(sql);
-            izena = kenduKomatxoak(balioak.get(0));
-            posta = kenduKomatxoak(balioak.get(1));
-            pass = kenduKomatxoak(balioak.get(2));
-            admin = balioak.size() >= 4 && toBoolean(kenduKomatxoak(balioak.get(3)));
-            aktibo = balioak.size() < 5 || toBoolean(kenduKomatxoak(balioak.get(4)));
+            int hasiera = sql.toUpperCase(Locale.ROOT).indexOf("VALUES");
+            String balioakStr = sql.substring(sql.indexOf('(', hasiera) + 1, sql.lastIndexOf(')'));
+            String[] zatiak = balioakStr.split(",");
+            izena = garbituKomatxoak(zatiak[0]);
+            posta = garbituKomatxoak(zatiak[1]);
+            pass = garbituKomatxoak(zatiak[2]);
+            if (zatiak.length >= 4) {
+                admin = "1".equals(garbituKomatxoak(zatiak[3]));
+            }
+            if (zatiak.length >= 5) {
+                aktibo = "1".equals(garbituKomatxoak(zatiak[4]));
+            }
         }
 
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("erabiltzaile_izena", izena);
-        row.put("posta_elektronikoa", posta);
-        row.put("pasahitza", pass);
-        row.put("administratzailea_da", admin);
-        row.put("aktibo_dago", aktibo);
-        erabiltzaileak.add(row);
+        erabiltzaileak.add(new Erabiltzailea(izena, posta, pass, admin, aktibo));
     }
 
-    private void exekutatuUpdateErabiltzailea(String sql, Object... params) {
+    private void updateErabiltzailea(String sql, Object... params) {
         String upper = sql.toUpperCase(Locale.ROOT);
         if (upper.contains("SET PASAHITZA =") && upper.contains("WHERE POSTA_ELEKTRONIKOA =")) {
-            String passBerria = ateraParametroaEdoBalioa(sql, "pasahitza\\s*=\\s*([^\\s]+)", params, 0);
-            String posta = ateraParametroaEdoBalioa(sql, "posta_elektronikoa\\s*=\\s*([^\\s]+)", params, 1);
-            for (Map<String, Object> row : erabiltzaileak) {
-                if (posta.equalsIgnoreCase(String.valueOf(row.get("posta_elektronikoa")))) {
-                    row.put("pasahitza", passBerria);
+            String passBerria = lortuBalioa(sql, "pasahitza =", params, 0);
+            String posta = lortuBalioa(sql, "posta_elektronikoa =", params, 1);
+            for (Erabiltzailea e : erabiltzaileak) {
+                if (e.getPostaElektronikoa().equalsIgnoreCase(posta)) {
+                    e.setPasahitza(passBerria);
                 }
             }
         } else if (upper.contains("SET PASAHITZA =") && upper.contains("WHERE ERABILTZAILE_IZENA =")) {
-            String passBerria = ateraParametroaEdoBalioa(sql, "pasahitza\\s*=\\s*([^\\s]+)", params, 0);
-            String izena = ateraParametroaEdoBalioa(sql, "erabiltzaile_izena\\s*=\\s*([^\\s]+)", params, 1);
-            for (Map<String, Object> row : erabiltzaileak) {
-                if (izena.equals(row.get("erabiltzaile_izena"))) {
-                    row.put("pasahitza", passBerria);
+            String passBerria = lortuBalioa(sql, "pasahitza =", params, 0);
+            String izena = lortuBalioa(sql, "erabiltzaile_izena =", params, 1);
+            for (Erabiltzailea e : erabiltzaileak) {
+                if (e.getErabiltzaileIzena().equals(izena)) {
+                    e.setPasahitza(passBerria);
                 }
             }
         } else if (upper.contains("SET AKTIBO_DAGO =") && upper.contains("WHERE ERABILTZAILE_IZENA =")) {
-            String aktiboVal;
+            String aktiboStr;
             String izena;
             if (params != null && params.length >= 2) {
-                aktiboVal = String.valueOf(params[0]);
+                aktiboStr = String.valueOf(params[0]);
                 izena = String.valueOf(params[1]);
             } else if (params != null && params.length == 1) {
-                aktiboVal = ateraRegex(sql, "aktibo_dago\\s*=\\s*([^\\s]+)");
+                aktiboStr = lortuLiteraletik(sql, "aktibo_dago =");
                 izena = String.valueOf(params[0]);
             } else {
-                aktiboVal = ateraRegex(sql, "aktibo_dago\\s*=\\s*([^\\s]+)");
-                izena = kenduKomatxoak(ateraRegex(sql, "erabiltzaile_izena\\s*=\\s*([^\\s]+)"));
+                aktiboStr = lortuLiteraletik(sql, "aktibo_dago =");
+                izena = lortuLiteraletik(sql, "erabiltzaile_izena =");
             }
-            boolean aktibo = toBoolean(kenduKomatxoak(aktiboVal));
-            for (Map<String, Object> row : erabiltzaileak) {
-                if (izena.equals(row.get("erabiltzaile_izena"))) {
-                    row.put("aktibo_dago", aktibo);
+            boolean aktibo = "1".equals(aktiboStr) || "true".equalsIgnoreCase(aktiboStr);
+            for (Erabiltzailea e : erabiltzaileak) {
+                if (e.getErabiltzaileIzena().equals(izena)) {
+                    e.setAktibo(aktibo);
                 }
             }
         }
     }
 
-    private SQLEmaitza exekutatuSelectPartida(String sql, Object... params) {
-        String izena = ateraParametroaEdoBalioa(sql, "erabiltzaile_izena\\s*=\\s*([^\\s]+)", params, 0);
-        List<Map<String, Object>> emaitzak = new ArrayList<>();
-        for (Map<String, Object> row : partidak) {
-            if (izena.equals(row.get("erabiltzaile_izena"))) {
-                emaitzak.add(new LinkedHashMap<>(row));
+    private SQLEmaitza selectPartida(String sql, Object... params) {
+        String izena = lortuBalioa(sql, "erabiltzaile_izena =", params, 0);
+        List<Map<String, String>> emaitzak = new ArrayList<>();
+        for (Map<String, String> p : partidak) {
+            if (izena.equals(p.get("erabiltzaile_izena"))) {
+                emaitzak.add(new HashMap<>(p));
             }
         }
-        emaitzak.sort(Comparator.comparing(r -> String.valueOf(r.get("data"))));
+        emaitzak.sort(Comparator.comparing(p -> p.get("data")));
         return new SQLEmaitza(emaitzak);
     }
 
-    private void exekutatuInsertPartida(String sql, Object... params) {
-        boolean asmatuta;
-        int saiakerak;
-        String izena;
-        String modua;
-        String helburua;
-        String dataStr;
-
-        if (params != null && params.length >= 5) {
-            asmatuta = toBoolean(params[0]);
-            saiakerak = ((Number) params[1]).intValue();
-            izena = String.valueOf(params[2]);
-            modua = String.valueOf(params[3]);
-            helburua = String.valueOf(params[4]);
-            dataStr = params.length >= 6 && params[5] != null
-                    ? String.valueOf(params[5])
-                    : LocalDateTime.now().format(DATA_FORMATUA);
-        } else {
-            List<String> balioak = ateraValuesZerrenda(sql);
-            asmatuta = toBoolean(kenduKomatxoak(balioak.get(0)));
-            saiakerak = Integer.parseInt(kenduKomatxoak(balioak.get(1)));
-            izena = kenduKomatxoak(balioak.get(2));
-            modua = balioak.size() >= 4 ? kenduKomatxoak(balioak.get(3)) : "Klasikoa";
-            helburua = balioak.size() >= 5 ? kenduKomatxoak(balioak.get(4)) : "";
-            dataStr = balioak.size() >= 6
-                    ? kenduKomatxoak(balioak.get(5))
-                    : LocalDateTime.now().format(DATA_FORMATUA);
-        }
-
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("partidaKodea", hurrengoPartidaKodea++);
-        row.put("data", dataStr);
-        row.put("asmatuta_izan_da", asmatuta);
-        row.put("erabilitako_saiakera_kopurua", saiakerak);
-        row.put("erabiltzaile_izena", izena);
-        row.put("modua_izena", modua);
-        row.put("helburua_hitza", helburua);
-        partidak.add(row);
+    private void insertPartida(Object... params) {
+        Map<String, String> p = new HashMap<>();
+        p.put("partidaKodea", String.valueOf(hurrengoPartidaKodea++));
+        p.put("data", LocalDateTime.now().toString());
+        p.put("asmatuta_izan_da", String.valueOf(params[0]));
+        p.put("erabilitako_saiakera_kopurua", String.valueOf(params[1]));
+        p.put("erabiltzaile_izena", String.valueOf(params[2]));
+        p.put("modua_izena", String.valueOf(params[3]));
+        p.put("helburua_hitza", String.valueOf(params[4]));
+        partidak.add(p);
     }
 
-    private void kargatuEdoHasieratu(boolean datuHasieraketa) {
+    private Map<String, String> erabiltzaileaMapara(Erabiltzailea e) {
+        Map<String, String> mapa = new HashMap<>();
+        mapa.put("erabiltzaile_izena", e.getErabiltzaileIzena());
+        mapa.put("posta_elektronikoa", e.getPostaElektronikoa());
+        mapa.put("pasahitza", e.getPasahitza());
+        mapa.put("administratzailea_da", String.valueOf(e.isAdministratzailea()));
+        mapa.put("aktibo_dago", String.valueOf(e.isAktibo()));
+        return mapa;
+    }
+
+    private void kargatu() {
         if (fitxategia != null && Files.exists(fitxategia)) {
-            try {
-                String edukia = Files.readString(fitxategia, StandardCharsets.UTF_8);
-                if (!edukia.isBlank()) {
-                    Map<String, Object> root = JsonLaguntzailea.objektuaParseatu(edukia);
-                    erabiltzaileak.addAll(JsonLaguntzailea.getObjectList(root, "erabiltzaileak"));
-                    partidak.addAll(JsonLaguntzailea.getObjectList(root, "partidak"));
-                    int maxKodea = 0;
-                    for (Map<String, Object> p : partidak) {
-                        Object k = p.get("partidaKodea");
-                        if (k instanceof Number n) {
-                            maxKodea = Math.max(maxKodea, n.intValue());
+            try (BufferedReader reader = Files.newBufferedReader(fitxategia, StandardCharsets.UTF_8)) {
+                String lerroa;
+                while ((lerroa = reader.readLine()) != null) {
+                    if (lerroa.isBlank()) {
+                        continue;
+                    }
+                    String[] zatiak = lerroa.split("\\|", -1);
+                    if ("E".equals(zatiak[0]) && zatiak.length >= 6) {
+                        erabiltzaileak.add(new Erabiltzailea(
+                                zatiak[1], zatiak[2], zatiak[3],
+                                Boolean.parseBoolean(zatiak[4]),
+                                Boolean.parseBoolean(zatiak[5])));
+                    } else if ("P".equals(zatiak[0]) && zatiak.length >= 8) {
+                        Map<String, String> p = new HashMap<>();
+                        int kodea = Integer.parseInt(zatiak[1]);
+                        p.put("partidaKodea", zatiak[1]);
+                        p.put("data", zatiak[2]);
+                        p.put("asmatuta_izan_da", zatiak[3]);
+                        p.put("erabilitako_saiakera_kopurua", zatiak[4]);
+                        p.put("erabiltzaile_izena", zatiak[5]);
+                        p.put("modua_izena", zatiak[6]);
+                        p.put("helburua_hitza", zatiak[7]);
+                        partidak.add(p);
+                        if (kodea >= hurrengoPartidaKodea) {
+                            hurrengoPartidaKodea = kodea + 1;
                         }
                     }
-                    hurrengoPartidaKodea = maxKodea + 1;
-                    return;
                 }
-            } catch (IOException | RuntimeException e) {
+                return;
+            } catch (IOException e) {
                 erabiltzaileak.clear();
                 partidak.clear();
             }
         }
 
-        if (datuHasieraketa) {
-            hasierakoDatuakSortu();
-            gordeFitxategian();
-        }
+        // Lehenengo exekuzioan bi erabiltzaile sortzen dira probak egiteko
+        erabiltzaileak.add(new Erabiltzailea("admin", "admin@wordle.eus", "Admin123!", true, true));
+        erabiltzaileak.add(new Erabiltzailea("ikasle", "ikasle@ehu.eus", "Ikasle123!", false, true));
+        gorde();
     }
 
-    private void hasierakoDatuakSortu() {
-        Map<String, Object> admin = new LinkedHashMap<>();
-        admin.put("erabiltzaile_izena", "admin");
-        admin.put("posta_elektronikoa", "admin@wordle.eus");
-        admin.put("pasahitza", "Admin123!");
-        admin.put("administratzailea_da", true);
-        admin.put("aktibo_dago", true);
-        erabiltzaileak.add(admin);
-
-        Map<String, Object> ikasle = new LinkedHashMap<>();
-        ikasle.put("erabiltzaile_izena", "ikasle");
-        ikasle.put("posta_elektronikoa", "ikasle@ehu.eus");
-        ikasle.put("pasahitza", "Ikasle123!");
-        ikasle.put("administratzailea_da", false);
-        ikasle.put("aktibo_dago", true);
-        erabiltzaileak.add(ikasle);
-    }
-
-    private void gordeFitxategian() {
+    private void gorde() {
         if (fitxategia == null) {
             return;
         }
@@ -300,71 +269,51 @@ public class DBKS {
             if (fitxategia.getParent() != null) {
                 Files.createDirectories(fitxategia.getParent());
             }
-            Map<String, Object> root = new LinkedHashMap<>();
-            root.put("erabiltzaileak", erabiltzaileak);
-            root.put("partidak", partidak);
-            Files.writeString(fitxategia, JsonLaguntzailea.objektuaSortu(root), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            System.err.println("Errorea datu-basea gordetzean: " + e.getMessage());
-        }
-    }
-
-    private static String ateraParametroaEdoBalioa(String sql, String regex, Object[] params, int paramIndex) {
-        if (params != null && params.length > paramIndex) {
-            return params[paramIndex] == null ? "" : String.valueOf(params[paramIndex]);
-        }
-        return kenduKomatxoak(ateraRegex(sql, regex));
-    }
-
-    private static String ateraRegex(String sql, String regex) {
-        Matcher m = Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(sql);
-        if (m.find()) {
-            return m.group(1).trim();
-        }
-        throw new IllegalArgumentException("Ezin izan da SQL balioa atera: " + sql);
-    }
-
-    private static List<String> ateraValuesZerrenda(String sql) {
-        Matcher m = Pattern.compile("VALUES\\s*\\((.+)\\)", Pattern.CASE_INSENSITIVE).matcher(sql);
-        if (!m.find()) {
-            throw new IllegalArgumentException("VALUES falta da: " + sql);
-        }
-        String barrua = m.group(1);
-        List<String> zatiak = new ArrayList<>();
-        StringBuilder unekoa = new StringBuilder();
-        boolean komatxoetan = false;
-        for (int i = 0; i < barrua.length(); i++) {
-            char c = barrua.charAt(i);
-            if (c == '\'') {
-                komatxoetan = !komatxoetan;
-                unekoa.append(c);
-            } else if (c == ',' && !komatxoetan) {
-                zatiak.add(unekoa.toString().trim());
-                unekoa.setLength(0);
-            } else {
-                unekoa.append(c);
+            try (BufferedWriter writer = Files.newBufferedWriter(fitxategia, StandardCharsets.UTF_8)) {
+                for (Erabiltzailea e : erabiltzaileak) {
+                    writer.write("E|" + e.getErabiltzaileIzena() + "|" + e.getPostaElektronikoa()
+                            + "|" + e.getPasahitza() + "|" + e.isAdministratzailea() + "|" + e.isAktibo());
+                    writer.newLine();
+                }
+                for (Map<String, String> p : partidak) {
+                    writer.write("P|" + p.get("partidaKodea") + "|" + p.get("data")
+                            + "|" + p.get("asmatuta_izan_da") + "|" + p.get("erabilitako_saiakera_kopurua")
+                            + "|" + p.get("erabiltzaile_izena") + "|" + p.get("modua_izena")
+                            + "|" + p.get("helburua_hitza"));
+                    writer.newLine();
+                }
             }
+        } catch (IOException e) {
+            System.err.println("Errorea datuak gordetzean: " + e.getMessage());
         }
-        zatiak.add(unekoa.toString().trim());
-        return zatiak;
     }
 
-    private static String kenduKomatxoak(String s) {
-        String trimmed = s.trim();
-        if (trimmed.length() >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
-            return trimmed.substring(1, trimmed.length() - 1);
+    private String lortuBalioa(String sql, String gakoa, Object[] params, int index) {
+        if (params != null && params.length > index) {
+            return params[index] == null ? "" : String.valueOf(params[index]);
         }
-        return trimmed;
+        return lortuLiteraletik(sql, gakoa);
     }
 
-    private static boolean toBoolean(Object balioa) {
-        if (balioa instanceof Boolean b) {
-            return b;
+    private String lortuLiteraletik(String sql, String gakoa) {
+        String lowerSql = sql.toLowerCase(Locale.ROOT);
+        int pos = lowerSql.indexOf(gakoa.toLowerCase(Locale.ROOT));
+        if (pos == -1) {
+            return "";
         }
-        if (balioa instanceof Number n) {
-            return n.intValue() != 0;
+        String zatia = sql.substring(pos + gakoa.length()).trim();
+        int espazioa = zatia.indexOf(' ');
+        if (espazioa != -1) {
+            zatia = zatia.substring(0, espazioa);
         }
-        String s = String.valueOf(balioa).trim();
-        return "1".equals(s) || "true".equalsIgnoreCase(s);
+        return garbituKomatxoak(zatia);
+    }
+
+    private String garbituKomatxoak(String s) {
+        String garbia = s.trim();
+        if (garbia.startsWith("'") && garbia.endsWith("'") && garbia.length() >= 2) {
+            return garbia.substring(1, garbia.length() - 1);
+        }
+        return garbia;
     }
 }

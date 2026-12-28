@@ -1,9 +1,5 @@
 package eus.ehu.adsi.wordle;
 
-/**
- * Sistemako fatxada nagusia (<<control - Facade>>).
- * Ikuspegien (:EI_*) eskaerak zentralizatzen ditu eta dagokion kudeatzaileari eskuordetzen dizkio.
- */
 public class Jokoa {
 
     private final ErabiltzaileKudeatzailea erabiltzaileKudeatzailea;
@@ -21,13 +17,8 @@ public class Jokoa {
     }
 
     public Jokoa(DBKS dbks) {
-        this(new ErabiltzaileKudeatzailea(dbks), new EstatistikaKudeatzailea(dbks));
-    }
-
-    public Jokoa(ErabiltzaileKudeatzailea erabiltzaileKudeatzailea,
-                 EstatistikaKudeatzailea estatistikaKudeatzailea) {
-        this.erabiltzaileKudeatzailea = erabiltzaileKudeatzailea;
-        this.estatistikaKudeatzailea = estatistikaKudeatzailea;
+        this.erabiltzaileKudeatzailea = new ErabiltzaileKudeatzailea(dbks);
+        this.estatistikaKudeatzailea = new EstatistikaKudeatzailea(dbks);
     }
 
     public void setEiHasiera(EI_Hasiera eiHasiera) {

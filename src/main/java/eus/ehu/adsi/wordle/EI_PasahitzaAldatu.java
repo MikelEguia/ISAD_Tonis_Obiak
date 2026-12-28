@@ -4,17 +4,13 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.Map;
 
-/**
- * EK-04: Pasahitza aldatzeko pantaila (<<boundary>>).
- */
 public class EI_PasahitzaAldatu extends JFrame {
 
     private final Jokoa jokoa;
 
-    private final JPasswordField passBerriaEremua;
-    private final JPasswordField errepikatuEremua;
+    private final JPasswordField passBerriaEremua = new JPasswordField(16);
+    private final JPasswordField errepikatuEremua = new JPasswordField(16);
 
     public EI_PasahitzaAldatu(Jokoa jokoa) {
         this.jokoa = jokoa;
@@ -30,40 +26,20 @@ public class EI_PasahitzaAldatu extends JFrame {
         });
 
         JPanel edukia = new JPanel(new BorderLayout(10, 12));
-        edukia.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
+        edukia.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
 
         JLabel izenburua = new JLabel("PASAHITZA ALDATU", SwingConstants.CENTER);
-        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-        JPanel formularioa = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JPanel formularioa = new JPanel(new GridLayout(3, 2, 8, 8));
+        formularioa.add(new JLabel("Pasahitz berria:"));
+        formularioa.add(passBerriaEremua);
+        formularioa.add(new JLabel("Errepikatu pasahitza:"));
+        formularioa.add(errepikatuEremua);
+        formularioa.add(new JLabel("Baldintzak:"));
+        formularioa.add(new JLabel("<html><small>8+ karaktere, larri, xehe, zenbaki</small></html>"));
 
-        passBerriaEremua = new JPasswordField(18);
-        errepikatuEremua = new JPasswordField(18);
-
-        gbc.gridy = 0;
-        gbc.gridx = 0;
-        formularioa.add(new JLabel("Pasahitz berria:"), gbc);
-        gbc.gridx = 1;
-        formularioa.add(passBerriaEremua, gbc);
-
-        gbc.gridy = 1;
-        gbc.gridx = 0;
-        formularioa.add(new JLabel("Errepikatu pasahitza:"), gbc);
-        gbc.gridx = 1;
-        formularioa.add(errepikatuEremua, gbc);
-
-        gbc.gridy = 2;
-        gbc.gridx = 0;
-        gbc.gridwidth = 2;
-        JLabel baldintza = new JLabel(
-                "<html><small>Gutxienez 8 karaktere, letra larri 1, xehe 1 eta zenbaki 1.</small></html>");
-        baldintza.setForeground(new Color(90, 90, 90));
-        formularioa.add(baldintza, gbc);
-
-        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         JButton aldatuBotoia = new JButton("Pasahitza aldatu");
         JButton utziBotoia = new JButton("Utzi");
 
@@ -86,7 +62,6 @@ public class EI_PasahitzaAldatu extends JFrame {
     public void erakutsiPasahitzaAldatuPantaila() {
         setLocationRelativeTo(null);
         setVisible(true);
-        passBerriaEremua.requestFocusInWindow();
     }
 
     public void erakutsiErrorea(String errorea) {
@@ -105,34 +80,30 @@ public class EI_PasahitzaAldatu extends JFrame {
             erakutsiErrorea("Pasahitzak ez datoz bat");
             passBerriaEremua.setText("");
             errepikatuEremua.setText("");
-            erakutsiPasahitzaAldatuPantaila();
             return;
         }
 
         String json = jokoa.aldatuPasahitza(jokoa.getUnekoErabiltzailea(), passBerria);
-        Map<String, Object> erantzuna = JsonLaguntzailea.objektuaParseatu(json);
-
-        if (JsonLaguntzailea.getBoolean(erantzuna, "arrakasta")) {
+        if (JsonLaguntzailea.booleanLortu(json, "arrakasta")) {
             erakutsiArrakastaMezua("Pasahitza ondo aldatu da");
-            garbituEremuak();
+            garbitu();
             dispose();
             jokoa.itzuliProfilera();
         } else {
-            String errorea = JsonLaguntzailea.getString(erantzuna, "errorea");
-            erakutsiErrorea(errorea != null ? errorea : "Pasahitzak ez ditu segurtasun-baldintzak betetzen");
+            String errorea = JsonLaguntzailea.balioaLortu(json, "errorea");
+            erakutsiErrorea(errorea != null ? errorea : "Pasahitzak ez ditu baldintzak betetzen");
             passBerriaEremua.setText("");
             errepikatuEremua.setText("");
-            erakutsiPasahitzaAldatuPantaila();
         }
     }
 
     private void itzuli() {
-        garbituEremuak();
+        garbitu();
         dispose();
         jokoa.itzuliProfilera();
     }
 
-    private void garbituEremuak() {
+    private void garbitu() {
         passBerriaEremua.setText("");
         errepikatuEremua.setText("");
     }

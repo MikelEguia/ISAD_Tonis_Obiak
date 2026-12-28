@@ -8,14 +8,11 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.Map;
 
-/**
- * EK-06: Administratzaileak erabiltzaileak bilatzeko eta desaktibatzeko pantaila (<<boundary>>).
- */
 public class EI_ErabiltzaileenKudeaketa extends JFrame {
 
     private final Jokoa jokoa;
 
-    private final JTextField bilaketaEremua;
+    private final JTextField bilaketaEremua = new JTextField(18);
     private final DefaultTableModel taulaModeloa;
     private final JTable erabiltzaileTaula;
 
@@ -32,20 +29,18 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
             }
         });
 
-        JPanel edukia = new JPanel(new BorderLayout(10, 12));
-        edukia.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        JPanel edukia = new JPanel(new BorderLayout(10, 10));
+        edukia.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
 
-        JPanel goikoa = new JPanel(new BorderLayout(8, 8));
+        JPanel goikoa = new JPanel(new BorderLayout(6, 6));
         JLabel izenburua = new JLabel("ERABILTZAILEEN KUDEAKETA", SwingConstants.CENTER);
-        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-        JPanel bilaketaPanela = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        bilaketaEremua = new JTextField(20);
+        JPanel bilaketaPanela = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         JButton bilatuBotoia = new JButton("Bilatu");
         bilatuBotoia.addActionListener(e -> bilatu());
         bilaketaEremua.addActionListener(e -> bilatu());
-
-        bilaketaPanela.add(new JLabel("Erabiltzaile-izena:"));
+        bilaketaPanela.add(new JLabel("Izena:"));
         bilaketaPanela.add(bilaketaEremua);
         bilaketaPanela.add(bilatuBotoia);
 
@@ -53,7 +48,7 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
         goikoa.add(bilaketaPanela, BorderLayout.SOUTH);
 
         taulaModeloa = new DefaultTableModel(
-                new Object[]{"Erabiltzailea", "Posta elektronikoa", "Egoera", "Rola"}, 0) {
+                new Object[]{"Erabiltzailea", "Posta", "Egoera", "Rola"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -61,10 +56,10 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
         };
         erabiltzaileTaula = new JTable(taulaModeloa);
         erabiltzaileTaula.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JScrollPane korritzePanela = new JScrollPane(erabiltzaileTaula);
-        korritzePanela.setPreferredSize(new Dimension(540, 220));
+        JScrollPane scroll = new JScrollPane(erabiltzaileTaula);
+        scroll.setPreferredSize(new Dimension(500, 200));
 
-        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
+        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         JButton desaktibatuBotoia = new JButton("Desaktibatu erabiltzailea");
         JButton bueltatuBotoia = new JButton("Bueltatu");
 
@@ -75,7 +70,7 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
         botoiak.add(bueltatuBotoia);
 
         edukia.add(goikoa, BorderLayout.NORTH);
-        edukia.add(korritzePanela, BorderLayout.CENTER);
+        edukia.add(scroll, BorderLayout.CENTER);
         edukia.add(botoiak, BorderLayout.SOUTH);
 
         setContentPane(edukia);
@@ -85,26 +80,20 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
 
     public void erakutsiErabiltzaileenKudeaketa() {
         bilaketaEremua.setText("");
-        String json = jokoa.bilatuErabiltzaileak("");
-        eguneratuErabiltzaileZerrenda(json);
+        eguneratuErabiltzaileZerrenda(jokoa.bilatuErabiltzaileak(""));
         setLocationRelativeTo(null);
         setVisible(true);
-        toFront();
     }
 
     public void eguneratuErabiltzaileZerrenda(String zerrendaJson) {
         taulaModeloa.setRowCount(0);
-        Map<String, Object> erantzuna = JsonLaguntzailea.objektuaParseatu(zerrendaJson);
-        List<Map<String, Object>> zerrenda = JsonLaguntzailea.getObjectList(erantzuna, "erabiltzaileak");
-
-        for (Map<String, Object> erab : zerrenda) {
-            String izena = JsonLaguntzailea.getString(erab, "erabiltzaile_izena");
-            String posta = JsonLaguntzailea.getString(erab, "posta_elektronikoa");
-            boolean aktibo = JsonLaguntzailea.getBoolean(erab, "aktibo_dago");
-            boolean admin = JsonLaguntzailea.getBoolean(erab, "administratzailea_da");
+        List<Map<String, String>> zerrenda = JsonLaguntzailea.erabiltzaileZerrendaLortu(zerrendaJson);
+        for (Map<String, String> erab : zerrenda) {
+            boolean aktibo = "true".equalsIgnoreCase(erab.get("aktibo_dago"));
+            boolean admin = "true".equalsIgnoreCase(erab.get("administratzailea_da"));
             taulaModeloa.addRow(new Object[]{
-                    izena,
-                    posta,
+                    erab.get("erabiltzaile_izena"),
+                    erab.get("posta_elektronikoa"),
                     aktibo ? "Aktiboa" : "Ez-aktibo",
                     admin ? "Administratzailea" : "Erabiltzailea"
             });
@@ -114,19 +103,13 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
     public boolean erakutsiBaieztapenMezua(String mezua) {
         Object[] aukerak = {"Desaktibatu", "Desegin"};
         int erantzuna = JOptionPane.showOptionDialog(
-                this,
-                mezua,
-                "Berretsi Desaktibazioa",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE,
-                null,
-                aukerak,
-                aukerak[1]);
+                this, mezua, "Berretsi Desaktibazioa",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, aukerak, aukerak[1]);
         return erantzuna == 0;
     }
 
     public void itxiBaieztapena() {
-        // Elkarrizketa-koadroa itxita geratzen da eta zerrendara itzultzen da aldaketarik gabe.
         erabiltzaileTaula.requestFocusInWindow();
     }
 
@@ -134,42 +117,34 @@ public class EI_ErabiltzaileenKudeaketa extends JFrame {
         JOptionPane.showMessageDialog(this, mezua, "Arrakasta", JOptionPane.INFORMATION_MESSAGE);
     }
 
-    public void erakutsiErrorea(String errorea) {
-        JOptionPane.showMessageDialog(this, errorea, "Errorea", JOptionPane.ERROR_MESSAGE);
-    }
-
     private void bilatu() {
-        String iragazkia = bilaketaEremua.getText();
-        String zerrenda = jokoa.bilatuErabiltzaileak(iragazkia);
-        eguneratuErabiltzaileZerrenda(zerrenda);
+        eguneratuErabiltzaileZerrenda(jokoa.bilatuErabiltzaileak(bilaketaEremua.getText()));
     }
 
     private void desaktibatuHautatua() {
-        int row = erabiltzaileTaula.getSelectedRow();
-        if (row < 0) {
-            erakutsiErrorea("Hautatu erabiltzaile bat zerrendatik");
+        int errenkada = erabiltzaileTaula.getSelectedRow();
+        if (errenkada < 0) {
+            JOptionPane.showMessageDialog(this, "Hautatu erabiltzaile bat zerrendatik",
+                    "Errorea", JOptionPane.ERROR_MESSAGE);
             return;
         }
-        String izena = String.valueOf(taulaModeloa.getValueAt(row, 0));
+        String izena = String.valueOf(taulaModeloa.getValueAt(errenkada, 0));
         boolean berretsia = erakutsiBaieztapenMezua(
-                "Ziur zaude \"" + izena + "\" kontua desaktibatu nahi duzula?\n"
-                        + "Ezin izango da sisteman sartu kontua berriro aktibatu arte.");
-
+                "Ziur zaude \"" + izena + "\" kontua desaktibatu nahi duzula?");
         if (!berretsia) {
             itxiBaieztapena();
             return;
         }
 
         String json = jokoa.desaktibatuErabiltzailea(izena);
-        Map<String, Object> erantzuna = JsonLaguntzailea.objektuaParseatu(json);
-
-        if (JsonLaguntzailea.getBoolean(erantzuna, "arrakasta")) {
+        if (JsonLaguntzailea.booleanLortu(json, "arrakasta")) {
             erakutsiArrakastaMezua("Erabiltzailea desaktibatu da");
-            String zerrenda = jokoa.bilatuErabiltzaileak(bilaketaEremua.getText());
-            eguneratuErabiltzaileZerrenda(zerrenda);
+            bilatu();
         } else {
-            String errorea = JsonLaguntzailea.getString(erantzuna, "errorea");
-            erakutsiErrorea(errorea != null ? errorea : "Ezin izan da erabiltzailea desaktibatu");
+            String errorea = JsonLaguntzailea.balioaLortu(json, "errorea");
+            JOptionPane.showMessageDialog(this,
+                    errorea != null ? errorea : "Ezin izan da desaktibatu",
+                    "Errorea", JOptionPane.ERROR_MESSAGE);
         }
     }
 

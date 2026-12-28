@@ -4,18 +4,14 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.Map;
 
-/**
- * EK-02: Identifikazio-pantaila (<<boundary>>).
- */
 public class EI_Identifikatu extends JFrame {
 
     private final Jokoa jokoa;
     private final EI_Hasiera eiHasiera;
 
-    private JTextField izenaEremua;
-    private JPasswordField pasahitzaEremua;
+    private final JTextField izenaEremua = new JTextField(16);
+    private final JPasswordField passEremua = new JPasswordField(16);
 
     public EI_Identifikatu(Jokoa jokoa, EI_Hasiera eiHasiera) {
         this.jokoa = jokoa;
@@ -27,43 +23,29 @@ public class EI_Identifikatu extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                itzuliHasierara();
+                itzuli();
             }
         });
 
         JPanel edukia = new JPanel(new BorderLayout(10, 12));
-        edukia.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
+        edukia.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
 
         JLabel izenburua = new JLabel("IDENTIFIKAZIOA", SwingConstants.CENTER);
-        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-        JPanel formularioa = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JPanel formularioa = new JPanel(new GridLayout(2, 2, 8, 8));
+        formularioa.add(new JLabel("Erabiltzaile-izena:"));
+        formularioa.add(izenaEremua);
+        formularioa.add(new JLabel("Pasahitza:"));
+        formularioa.add(passEremua);
 
-        izenaEremua = new JTextField(18);
-        pasahitzaEremua = new JPasswordField(18);
-
-        gbc.gridy = 0;
-        gbc.gridx = 0;
-        formularioa.add(new JLabel("Erabiltzaile-izena:"), gbc);
-        gbc.gridx = 1;
-        formularioa.add(izenaEremua, gbc);
-
-        gbc.gridy = 1;
-        gbc.gridx = 0;
-        formularioa.add(new JLabel("Pasahitza:"), gbc);
-        gbc.gridx = 1;
-        formularioa.add(pasahitzaEremua, gbc);
-
-        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         JButton identifikatuBotoia = new JButton("Identifikatu");
         JButton utziBotoia = new JButton("Utzi");
 
         identifikatuBotoia.addActionListener(e -> identifikatu());
-        pasahitzaEremua.addActionListener(e -> identifikatu());
-        utziBotoia.addActionListener(e -> itzuliHasierara());
+        passEremua.addActionListener(e -> identifikatu());
+        utziBotoia.addActionListener(e -> itzuli());
 
         botoiak.add(identifikatuBotoia);
         botoiak.add(utziBotoia);
@@ -80,7 +62,6 @@ public class EI_Identifikatu extends JFrame {
     public void erakutsiIdentifikatuPantaila() {
         setLocationRelativeTo(null);
         setVisible(true);
-        izenaEremua.requestFocusInWindow();
     }
 
     public void erakutsiErrorea(String errorea) {
@@ -89,28 +70,25 @@ public class EI_Identifikatu extends JFrame {
 
     private void identifikatu() {
         String izena = izenaEremua.getText();
-        String pass = new String(pasahitzaEremua.getPassword());
+        String pass = new String(passEremua.getPassword());
 
         String json = jokoa.identifikatu(izena, pass);
-        Map<String, Object> erantzuna = JsonLaguntzailea.objektuaParseatu(json);
-
-        if (JsonLaguntzailea.getBoolean(erantzuna, "arrakasta")) {
-            boolean adminDa = JsonLaguntzailea.getBoolean(erantzuna, "administratzailea_da");
+        if (JsonLaguntzailea.booleanLortu(json, "arrakasta")) {
+            boolean adminDa = JsonLaguntzailea.booleanLortu(json, "administratzailea_da");
             izenaEremua.setText("");
-            pasahitzaEremua.setText("");
+            passEremua.setText("");
             dispose();
             jokoa.hasieratuSaioa(izena.trim(), adminDa);
         } else {
-            String errorea = JsonLaguntzailea.getString(erantzuna, "errorea");
+            String errorea = JsonLaguntzailea.balioaLortu(json, "errorea");
             erakutsiErrorea(errorea != null ? errorea : "Kredentzial okerrak");
-            pasahitzaEremua.setText("");
-            erakutsiIdentifikatuPantaila();
+            passEremua.setText("");
         }
     }
 
-    private void itzuliHasierara() {
+    private void itzuli() {
         izenaEremua.setText("");
-        pasahitzaEremua.setText("");
+        passEremua.setText("");
         dispose();
         eiHasiera.erakutsiHasieraPantaila();
     }

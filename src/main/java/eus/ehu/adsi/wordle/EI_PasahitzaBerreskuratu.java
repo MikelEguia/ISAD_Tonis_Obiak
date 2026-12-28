@@ -4,27 +4,20 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.Map;
 
-/**
- * EK-03: Pasahitza berreskuratzeko pantaila (<<boundary>>).
- */
 public class EI_PasahitzaBerreskuratu extends JFrame {
-
-    private static final String POSTA_KARTA = "POSTA";
-    private static final String KODEA_KARTA = "KODEA";
 
     private final Jokoa jokoa;
     private final EI_Hasiera eiHasiera;
     private final EI_Identifikatu eiIdentifikatu;
 
-    private final CardLayout cardLayout = new CardLayout();
-    private final JPanel txartelPanela = new JPanel(cardLayout);
+    private final JTextField postaEremua = new JTextField(18);
+    private final JTextField kodeaEremua = new JTextField(18);
+    private final JPasswordField passBerriaEremua = new JPasswordField(18);
+    private final JPasswordField errepikatuEremua = new JPasswordField(18);
 
-    private JTextField postaEremua;
-    private JTextField kodeaEremua;
-    private JPasswordField passBerriaEremua;
-    private JPasswordField errepikatuPassEremua;
+    private final JPanel postaPanela;
+    private final JPanel kodeaPanela;
     private String unekoPosta = "";
 
     public EI_PasahitzaBerreskuratu(Jokoa jokoa, EI_Hasiera eiHasiera, EI_Identifikatu eiIdentifikatu) {
@@ -38,59 +31,40 @@ public class EI_PasahitzaBerreskuratu extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                itzuliHasierara();
+                itzuli();
             }
         });
 
-        JPanel edukia = new JPanel(new BorderLayout(10, 12));
-        edukia.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
-
-        JLabel izenburua = new JLabel("PASAHITZA BERRESKURATU", SwingConstants.CENTER);
-        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-
-        txartelPanela.add(sortuPostaPanela(), POSTA_KARTA);
-        txartelPanela.add(sortuKodeaPanela(), KODEA_KARTA);
-
-        edukia.add(izenburua, BorderLayout.NORTH);
-        edukia.add(txartelPanela, BorderLayout.CENTER);
-
-        setContentPane(edukia);
+        postaPanela = sortuPostaPanela();
+        kodeaPanela = sortuKodeaPanela();
+        setContentPane(postaPanela);
         pack();
         setLocationRelativeTo(null);
     }
 
     private JPanel sortuPostaPanela() {
         JPanel panel = new JPanel(new BorderLayout(10, 12));
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
 
-        JPanel erdian = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JLabel izenburua = new JLabel("PASAHITZA BERRESKURATU", SwingConstants.CENTER);
+        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-        postaEremua = new JTextField(22);
+        JPanel erdian = new JPanel(new GridLayout(1, 2, 8, 8));
+        erdian.add(new JLabel("Posta elektronikoa:"));
+        erdian.add(postaEremua);
 
-        gbc.gridx = 0;
-        gbc.gridy = 0;
-        gbc.gridwidth = 2;
-        erdian.add(new JLabel("Sartu zure kontuari lotutako posta elektronikoa:"), gbc);
-
-        gbc.gridy = 1;
-        gbc.gridwidth = 1;
-        erdian.add(new JLabel("Posta elektronikoa:"), gbc);
-        gbc.gridx = 1;
-        erdian.add(postaEremua, gbc);
-
-        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         JButton bidaliBotoia = new JButton("Bidali berreskuratze kodea");
         JButton itzuliBotoia = new JButton("Itzuli");
 
         bidaliBotoia.addActionListener(e -> eskatuKodea());
         postaEremua.addActionListener(e -> eskatuKodea());
-        itzuliBotoia.addActionListener(e -> itzuliHasierara());
+        itzuliBotoia.addActionListener(e -> itzuli());
 
         botoiak.add(bidaliBotoia);
         botoiak.add(itzuliBotoia);
 
+        panel.add(izenburua, BorderLayout.NORTH);
         panel.add(erdian, BorderLayout.CENTER);
         panel.add(botoiak, BorderLayout.SOUTH);
         return panel;
@@ -98,72 +72,48 @@ public class EI_PasahitzaBerreskuratu extends JFrame {
 
     private JPanel sortuKodeaPanela() {
         JPanel panel = new JPanel(new BorderLayout(10, 12));
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
 
-        JPanel erdian = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JLabel izenburua = new JLabel("PASAHITZ BERRIA EZARRI", SwingConstants.CENTER);
+        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-        kodeaEremua = new JTextField(18);
-        passBerriaEremua = new JPasswordField(18);
-        errepikatuPassEremua = new JPasswordField(18);
+        JPanel erdian = new JPanel(new GridLayout(3, 2, 8, 8));
+        erdian.add(new JLabel("Berreskuratze-kodea:"));
+        erdian.add(kodeaEremua);
+        erdian.add(new JLabel("Pasahitz berria:"));
+        erdian.add(passBerriaEremua);
+        erdian.add(new JLabel("Errepikatu pasahitza:"));
+        erdian.add(errepikatuEremua);
 
-        gbc.gridy = 0;
-        gbc.gridx = 0;
-        erdian.add(new JLabel("Berreskuratze-kodea:"), gbc);
-        gbc.gridx = 1;
-        erdian.add(kodeaEremua, gbc);
-
-        gbc.gridy = 1;
-        gbc.gridx = 0;
-        erdian.add(new JLabel("Pasahitz berria:"), gbc);
-        gbc.gridx = 1;
-        erdian.add(passBerriaEremua, gbc);
-
-        gbc.gridy = 2;
-        gbc.gridx = 0;
-        erdian.add(new JLabel("Errepikatu pasahitza:"), gbc);
-        gbc.gridx = 1;
-        erdian.add(errepikatuPassEremua, gbc);
-
-        gbc.gridy = 3;
-        gbc.gridx = 0;
-        gbc.gridwidth = 2;
-        JLabel baldintza = new JLabel(
-                "<html><small>Gutxienez 8 karaktere, letra larri 1, xehe 1 eta zenbaki 1.</small></html>");
-        baldintza.setForeground(new Color(90, 90, 90));
-        erdian.add(baldintza, gbc);
-
-        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         JButton gordeBotoia = new JButton("Gorde pasahitza");
         JButton utziBotoia = new JButton("Utzi");
 
         gordeBotoia.addActionListener(e -> gordePasahitza());
-        errepikatuPassEremua.addActionListener(e -> gordePasahitza());
-        utziBotoia.addActionListener(e -> itzuliHasierara());
+        errepikatuEremua.addActionListener(e -> gordePasahitza());
+        utziBotoia.addActionListener(e -> itzuli());
 
         botoiak.add(gordeBotoia);
         botoiak.add(utziBotoia);
 
+        panel.add(izenburua, BorderLayout.NORTH);
         panel.add(erdian, BorderLayout.CENTER);
         panel.add(botoiak, BorderLayout.SOUTH);
         return panel;
     }
 
     public void erakutsiBerreskuratuPantaila() {
-        cardLayout.show(txartelPanela, POSTA_KARTA);
+        setContentPane(postaPanela);
         pack();
         setLocationRelativeTo(null);
         setVisible(true);
-        postaEremua.requestFocusInWindow();
     }
 
     public void erakutsiKodeaEtaPassInprimakia() {
-        cardLayout.show(txartelPanela, KODEA_KARTA);
+        setContentPane(kodeaPanela);
         pack();
         setLocationRelativeTo(null);
         setVisible(true);
-        kodeaEremua.requestFocusInWindow();
     }
 
     public void erakutsiErrorea(String errorea) {
@@ -177,62 +127,57 @@ public class EI_PasahitzaBerreskuratu extends JFrame {
     private void eskatuKodea() {
         unekoPosta = postaEremua.getText().trim();
         String json = jokoa.eskatuBerreskuratzeKodea(unekoPosta);
-        Map<String, Object> erantzuna = JsonLaguntzailea.objektuaParseatu(json);
 
-        if (JsonLaguntzailea.getBoolean(erantzuna, "bidalita")) {
+        if (JsonLaguntzailea.booleanLortu(json, "bidalita")) {
             String kodea = jokoa.getErabiltzaileKudeatzailea().getAzkenKodea(unekoPosta);
             JOptionPane.showMessageDialog(this,
-                    "Berreskuratze-kodea bidali da (" + unekoPosta + ").\n"
-                            + "Zure kodea hau da: " + kodea,
-                    "Posta bidalia",
+                    "Berreskuratze-kodea bidali da (" + unekoPosta + ").\nKodea: " + kodea,
+                    "Kodea bidalia",
                     JOptionPane.INFORMATION_MESSAGE);
             erakutsiKodeaEtaPassInprimakia();
         } else {
-            String errorea = JsonLaguntzailea.getString(erantzuna, "errorea");
-            erakutsiErrorea(errorea != null ? errorea : "Ez da datu horrekin bat datorren konturik aurkitu");
-            erakutsiBerreskuratuPantaila();
+            String errorea = JsonLaguntzailea.balioaLortu(json, "errorea");
+            erakutsiErrorea(errorea != null ? errorea : "Ez da konturik aurkitu");
         }
     }
 
     private void gordePasahitza() {
         String kodea = kodeaEremua.getText();
         String passBerria = new String(passBerriaEremua.getPassword());
-        String pass2 = new String(errepikatuPassEremua.getPassword());
+        String pass2 = new String(errepikatuEremua.getPassword());
 
         if (!passBerria.equals(pass2)) {
             erakutsiErrorea("Pasahitzak ez datoz bat");
             passBerriaEremua.setText("");
-            errepikatuPassEremua.setText("");
+            errepikatuEremua.setText("");
             return;
         }
 
         String json = jokoa.berrezarriPasahitza(unekoPosta, kodea, passBerria);
-        Map<String, Object> erantzuna = JsonLaguntzailea.objektuaParseatu(json);
-
-        if (JsonLaguntzailea.getBoolean(erantzuna, "arrakasta")) {
+        if (JsonLaguntzailea.booleanLortu(json, "arrakasta")) {
             erakutsiArrakastaMezua("Pasahitza berrezarri da");
-            garbituEremuak();
+            garbitu();
             dispose();
             eiIdentifikatu.erakutsiIdentifikatuPantaila();
         } else {
-            String errorea = JsonLaguntzailea.getString(erantzuna, "errorea");
+            String errorea = JsonLaguntzailea.balioaLortu(json, "errorea");
             erakutsiErrorea(errorea != null ? errorea : "Ezin izan da pasahitza berrezarri");
             passBerriaEremua.setText("");
-            errepikatuPassEremua.setText("");
+            errepikatuEremua.setText("");
         }
     }
 
-    private void itzuliHasierara() {
-        garbituEremuak();
+    private void itzuli() {
+        garbitu();
         dispose();
         eiHasiera.erakutsiHasieraPantaila();
     }
 
-    private void garbituEremuak() {
+    private void garbitu() {
         unekoPosta = "";
         postaEremua.setText("");
         kodeaEremua.setText("");
         passBerriaEremua.setText("");
-        errepikatuPassEremua.setText("");
+        errepikatuEremua.setText("");
     }
 }

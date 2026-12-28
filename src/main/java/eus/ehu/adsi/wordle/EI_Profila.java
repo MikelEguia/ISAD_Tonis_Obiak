@@ -5,24 +5,19 @@ import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Locale;
-import java.util.Map;
 
-/**
- * EK-04 sarrera eta EK-05: Erabiltzailearen profila eta joko-estatistiken pantaila (<<boundary>>).
- */
 public class EI_Profila extends JFrame {
 
     private final Jokoa jokoa;
     private EI_PasahitzaAldatu eiPasahitzaAldatu;
 
-    private final JLabel izenaEtiketa;
-    private final JLabel postaEtiketa;
-    private final JLabel jokatutakoakBalioa;
-    private final JLabel irabazitakoakBalioa;
-    private final JLabel ehunekoaBalioa;
-    private final JLabel unekoBoladaBalioa;
-    private final JLabel boladaMaximoaBalioa;
-    private final JPanel estatistikaPanela;
+    private final JLabel izenaEtiketa = new JLabel();
+    private final JLabel postaEtiketa = new JLabel();
+    private final JLabel jokatutakoakBalioa = new JLabel("0", SwingConstants.RIGHT);
+    private final JLabel irabazitakoakBalioa = new JLabel("0", SwingConstants.RIGHT);
+    private final JLabel ehunekoaBalioa = new JLabel("% 0.0", SwingConstants.RIGHT);
+    private final JLabel unekoBoladaBalioa = new JLabel("0", SwingConstants.RIGHT);
+    private final JLabel boladaMaximoaBalioa = new JLabel("0", SwingConstants.RIGHT);
 
     public EI_Profila(Jokoa jokoa) {
         this.jokoa = jokoa;
@@ -37,56 +32,47 @@ public class EI_Profila extends JFrame {
             }
         });
 
-        JPanel edukia = new JPanel(new BorderLayout(12, 12));
-        edukia.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
+        JPanel edukia = new JPanel(new BorderLayout(10, 12));
+        edukia.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
 
         JLabel izenburua = new JLabel("NIRE PROFILA", SwingConstants.CENTER);
-        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+        izenburua.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 
-        JPanel datuPanela = new JPanel();
-        datuPanela.setLayout(new BoxLayout(datuPanela, BoxLayout.Y_AXIS));
+        JPanel erdian = new JPanel();
+        erdian.setLayout(new BoxLayout(erdian, BoxLayout.Y_AXIS));
 
         JPanel infoPanela = new JPanel(new GridLayout(2, 1, 4, 4));
-        infoPanela.setBorder(BorderFactory.createTitledBorder("Erabiltzailearen datuak"));
-        izenaEtiketa = new JLabel("Erabiltzaile-izena: -");
-        postaEtiketa = new JLabel("Posta elektronikoa: -");
+        infoPanela.setBorder(BorderFactory.createTitledBorder("Datuak"));
         infoPanela.add(izenaEtiketa);
         infoPanela.add(postaEtiketa);
 
-        estatistikaPanela = new JPanel(new GridLayout(5, 2, 10, 6));
-        estatistikaPanela.setBorder(BorderFactory.createTitledBorder("Joko Estatistikak"));
-        jokatutakoakBalioa = new JLabel("0", SwingConstants.RIGHT);
-        irabazitakoakBalioa = new JLabel("0", SwingConstants.RIGHT);
-        ehunekoaBalioa = new JLabel("% 0.0", SwingConstants.RIGHT);
-        unekoBoladaBalioa = new JLabel("0", SwingConstants.RIGHT);
-        boladaMaximoaBalioa = new JLabel("0", SwingConstants.RIGHT);
+        JPanel statsPanela = new JPanel(new GridLayout(5, 2, 12, 6));
+        statsPanela.setBorder(BorderFactory.createTitledBorder("Joko Estatistikak"));
+        statsPanela.add(new JLabel("Jokatutako partidak:"));
+        statsPanela.add(jokatutakoakBalioa);
+        statsPanela.add(new JLabel("Irabazitako partidak:"));
+        statsPanela.add(irabazitakoakBalioa);
+        statsPanela.add(new JLabel("Garaipenen ehunekoa:"));
+        statsPanela.add(ehunekoaBalioa);
+        statsPanela.add(new JLabel("Uneko bolada:"));
+        statsPanela.add(unekoBoladaBalioa);
+        statsPanela.add(new JLabel("Bolada handiena:"));
+        statsPanela.add(boladaMaximoaBalioa);
 
-        estatistikaPanela.add(new JLabel("Jokatutako partida kopurua:"));
-        estatistikaPanela.add(jokatutakoakBalioa);
-        estatistikaPanela.add(new JLabel("Irabazitako partida kopurua:"));
-        estatistikaPanela.add(irabazitakoakBalioa);
-        estatistikaPanela.add(new JLabel("Garaipenen ehunekoa:"));
-        estatistikaPanela.add(ehunekoaBalioa);
-        estatistikaPanela.add(new JLabel("Uneko garaipen-bolada:"));
-        estatistikaPanela.add(unekoBoladaBalioa);
-        estatistikaPanela.add(new JLabel("Garaipen-bolada handiena:"));
-        estatistikaPanela.add(boladaMaximoaBalioa);
+        erdian.add(infoPanela);
+        erdian.add(Box.createVerticalStrut(10));
+        erdian.add(statsPanela);
 
-        datuPanela.add(infoPanela);
-        datuPanela.add(Box.createVerticalStrut(10));
-        datuPanela.add(estatistikaPanela);
-
-        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JPanel botoiak = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         JButton estatistikakBotoia = new JButton("Joko estatistikak");
         JButton aldatuPassBotoia = new JButton("Pasahitza aldatu");
         JButton bueltatuBotoia = new JButton("Bueltatu");
 
-        estatistikakBotoia.addActionListener(e -> kargatuEstatistikak());
+        estatistikakBotoia.addActionListener(e ->
+                bistaratuEstatistikak(jokoa.getErabiltzaileEstatistikak(jokoa.getUnekoErabiltzailea())));
         aldatuPassBotoia.addActionListener(e -> {
-            if (eiPasahitzaAldatu != null) {
-                setVisible(false);
-                eiPasahitzaAldatu.erakutsiPasahitzaAldatuPantaila();
-            }
+            setVisible(false);
+            eiPasahitzaAldatu.erakutsiPasahitzaAldatuPantaila();
         });
         bueltatuBotoia.addActionListener(e -> bueltatu());
 
@@ -95,7 +81,7 @@ public class EI_Profila extends JFrame {
         botoiak.add(bueltatuBotoia);
 
         edukia.add(izenburua, BorderLayout.NORTH);
-        edukia.add(datuPanela, BorderLayout.CENTER);
+        edukia.add(erdian, BorderLayout.CENTER);
         edukia.add(botoiak, BorderLayout.SOUTH);
 
         setContentPane(edukia);
@@ -108,35 +94,22 @@ public class EI_Profila extends JFrame {
     }
 
     public void erakutsiProfilaPantaila() {
-        String izena = jokoa.getUnekoErabiltzailea();
-        String posta = jokoa.getUnekoErabiltzailearenPosta();
-        izenaEtiketa.setText("Erabiltzaile-izena: " + (izena != null ? izena : "-"));
-        postaEtiketa.setText("Posta elektronikoa: " + (posta != null && !posta.isBlank() ? posta : "-"));
-
-        kargatuEstatistikak();
+        izenaEtiketa.setText("Erabiltzailea: " + jokoa.getUnekoErabiltzailea());
+        postaEtiketa.setText("Posta: " + jokoa.getUnekoErabiltzailearenPosta());
+        bistaratuEstatistikak(jokoa.getErabiltzaileEstatistikak(jokoa.getUnekoErabiltzailea()));
 
         pack();
-        setMinimumSize(new Dimension(420, getPreferredSize().height));
         setLocationRelativeTo(null);
         setVisible(true);
-        toFront();
     }
 
     public void bistaratuEstatistikak(String estatistikakJson) {
-        Map<String, Object> datuak = JsonLaguntzailea.objektuaParseatu(estatistikakJson);
-        jokatutakoakBalioa.setText(String.valueOf(JsonLaguntzailea.getInt(datuak, "jokatutakoak")));
-        irabazitakoakBalioa.setText(String.valueOf(JsonLaguntzailea.getInt(datuak, "irabazitakoak")));
-        double ehunekoa = JsonLaguntzailea.getDouble(datuak, "garaipenEhunekoa");
+        jokatutakoakBalioa.setText(String.valueOf(JsonLaguntzailea.intLortu(estatistikakJson, "jokatutakoak")));
+        irabazitakoakBalioa.setText(String.valueOf(JsonLaguntzailea.intLortu(estatistikakJson, "irabazitakoak")));
+        double ehunekoa = JsonLaguntzailea.doubleLortu(estatistikakJson, "garaipenEhunekoa");
         ehunekoaBalioa.setText(String.format(Locale.ROOT, "%% %.1f", ehunekoa));
-        unekoBoladaBalioa.setText(String.valueOf(JsonLaguntzailea.getInt(datuak, "unekoBolada")));
-        boladaMaximoaBalioa.setText(String.valueOf(JsonLaguntzailea.getInt(datuak, "boladaMaximoa")));
-        estatistikaPanela.revalidate();
-        estatistikaPanela.repaint();
-    }
-
-    private void kargatuEstatistikak() {
-        String json = jokoa.getErabiltzaileEstatistikak(jokoa.getUnekoErabiltzailea());
-        bistaratuEstatistikak(json);
+        unekoBoladaBalioa.setText(String.valueOf(JsonLaguntzailea.intLortu(estatistikakJson, "unekoBolada")));
+        boladaMaximoaBalioa.setText(String.valueOf(JsonLaguntzailea.intLortu(estatistikakJson, "boladaMaximoa")));
     }
 
     private void bueltatu() {
